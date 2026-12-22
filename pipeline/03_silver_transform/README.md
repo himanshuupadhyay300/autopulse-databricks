@@ -39,6 +39,24 @@ Not one transaction, but idempotent: a retry re-reads the same batch, the MERGE 
 
 Silver: 926 rows, 926 distinct (order_id, order_line_no). All 3 DQ rules: 0 failures.
 
+### SCD2 (`silver_scd2`, dealers and customers)
+- Hash of `scd2_track_columns` decides whether a row is a real change; unchanged re-sends add nothing.
+- Versions older than the current silver row are ignored (true out-of-order history insertion is a later lab).
+- One MERGE closes the old current row and inserts the new versions together (staged source: insert rows with NULL merge key, close rows with the key).
+- `test_scd2_logic` proves it on a scratch table: no-change skip, late-older ignore, two changes in one batch, new key, and idempotent re-delivery.
+
+### Code layout
+`silver_common` holds all shared functions (`%run ./silver_common`); `silver_merge` and `silver_scd2` are thin runners.
+
+### Day 1, all silver tables
+| Table | Rows | Distinct keys | Current rows | Rerun |
+| --- | --- | --- | --- | --- |
+| silver.sales_orders | 926 | 926 | n/a | full reprocess: 0 inserted, 0 updated |
+| silver.vehicles | 13,000 | 13,000 | n/a | NO_NEW_DATA |
+| silver.warranty_claims | 198 | 198 | n/a | not rerun |
+| silver.dealers_scd2 | 200 | 200 | 200 | full reprocess: 0 new versions |
+| silver.customers_scd2 | 20,000 | 20,000 | 20,000 | NO_NEW_DATA |
+
 ## 7. Production checklist
 - [ ] Dedup inside the batch before MERGE (MERGE fails if several source rows match one target row).
 - [ ] Sequence column condition on update for out-of-order data.
