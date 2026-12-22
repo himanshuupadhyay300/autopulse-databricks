@@ -115,7 +115,7 @@ autopulse-databricks/
 
 | Schema | Objects |
 | --- | --- |
-| `autopulse_dev.raw` | Volume `landing` -> `landing/autopulse/` |
+| `autopulse_dev.raw` | Reserved for raw views; files are read directly from `abfss://landing@carsynstorageaccount.dfs.core.windows.net/autopulse/` |
 | `autopulse_dev.bronze` | `vehicles`, `dealers`, `customers`, `sales_orders`, `warranty_claims`, `telematics_events` |
 | `autopulse_dev.silver` | Cleaned versions + `dealers_scd2`, `customers_scd2` |
 | `autopulse_dev.gold` | `dim_date`, `dim_vehicle`, `dim_dealer`, `dim_customer`, `dim_fault_code`, `fact_sales`, `fact_warranty_claim`, `fact_telematics_daily`, `fact_order_fulfillment` |
@@ -158,9 +158,10 @@ autopulse-databricks/
 ## 7. TRACK A: Pipeline modules (master checklist)
 
 ### 00_setup
-Files: `README.md`, `00_create_catalog_schemas`, `01_create_volume`, `02_create_ops_tables`, `03_config_loader`
+Files: `README.md`, `00_create_catalog_schemas`, `01_storage_access_check`, `02_create_ops_tables`, `03_config_loader`
 - [ ] Create catalog `autopulse_dev` and schemas `raw`, `bronze`, `silver`, `gold`, `ops`
-- [ ] Create external volume `raw.landing` on `landing/autopulse/`
+- [ ] Verify direct `abfss://` access to `landing/autopulse/` (no new external volume: the CareSync volume already covers the whole `landing` container, and UC forbids overlapping paths)
+- [ ] Create managed volume `ops.checkpoints` for checkpoints and Auto Loader schemas
 - [ ] Create all `ops` tables
 - [ ] Write `config/env_dev.json` and `config/pipeline_config.json`
 - [ ] Explain: managed vs external table, storage credential -> external location -> volume

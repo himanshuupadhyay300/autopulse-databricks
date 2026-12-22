@@ -1,0 +1,34 @@
+{
+  "env": "dev",
+  "catalog": "autopulse_dev",
+  "schemas": {
+    "raw": "raw",
+    "bronze": "bronze",
+    "silver": "silver",
+    "gold": "gold",
+    "ops": "ops"
+  },
+  "storage": {
+    "external_location": "adls-location",
+    "landing_root": "abfss://landing@carsynstorageaccount.dfs.core.windows.net/autopulse",
+    "access_mode": "direct_abfss",
+    "note": "The CareSync volume adb_caresync.landing.landing_volume already covers the whole landing container, so Unity Catalog will not allow a second external volume under landing/autopulse (overlapping paths). AutoPulse reads ADLS directly through the external location."
+  },
+  "checkpoints": {
+    "volume": "autopulse_dev.ops.checkpoints",
+    "root": "/Volumes/autopulse_dev/ops/checkpoints",
+    "autoloader_schema_root": "/Volumes/autopulse_dev/ops/checkpoints/_schemas"
+  },
+  "compute": {
+    "cluster_id": "1214-092657-5cu2avmj",
+    "cluster_name": "carsync_cluster",
+    "sql_warehouse_id": "0ad04d6ff5addb57"
+  },
+  "simulation": {
+    "start_date": "2026-01-01",
+    "num_days": 30,
+    "scale": "small",
+    "random_seed": 42
+  },
+  "timezone": "UTC"
+}

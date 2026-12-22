@@ -1,0 +1,141 @@
+{
+  "version": 1,
+  "defaults": {
+    "bronze_audit_columns": ["load_date", "source_file", "ingest_ts", "run_id"],
+    "autoloader_trigger": "availableNow",
+    "quarantine_table_pattern": "quarantine_{entity}"
+  },
+  "entities": [
+    {
+      "entity": "vehicles",
+      "source_system": "mes",
+      "format": "parquet",
+      "source_path": "mes/vehicles",
+      "arrival": "daily_snapshot",
+      "bronze_table": "vehicles",
+      "silver_table": "vehicles",
+      "load_type": "merge",
+      "scd_type": 1,
+      "merge_keys": ["vin"],
+      "sequence_col": "updated_at",
+      "schema_evolution": "addNewColumns",
+      "reader_options": {},
+      "dq_rules": [
+        {"name": "vin_not_null", "expr": "vin IS NOT NULL", "action": "quarantine"},
+        {"name": "vin_length_17", "expr": "length(vin) = 17", "action": "quarantine"},
+        {"name": "model_year_range", "expr": "model_year BETWEEN 2015 AND 2027", "action": "warn"}
+      ],
+      "pii_columns": [],
+      "enabled": true
+    },
+    {
+      "entity": "dealers",
+      "source_system": "dms",
+      "format": "csv",
+      "source_path": "dms/dealers",
+      "arrival": "daily_changes",
+      "bronze_table": "dealers",
+      "silver_table": "dealers_scd2",
+      "load_type": "scd2",
+      "scd_type": 2,
+      "merge_keys": ["dealer_id"],
+      "sequence_col": "updated_at",
+      "scd2_track_columns": ["dealer_name", "city", "state", "region", "dealer_tier"],
+      "schema_evolution": "rescue",
+      "reader_options": {"header": "true", "delimiter": ","},
+      "dq_rules": [
+        {"name": "dealer_id_not_null", "expr": "dealer_id IS NOT NULL", "action": "quarantine"}
+      ],
+      "pii_columns": [],
+      "enabled": true
+    },
+    {
+      "entity": "customers",
+      "source_system": "dms",
+      "format": "csv",
+      "source_path": "dms/customers",
+      "arrival": "daily_changes",
+      "bronze_table": "customers",
+      "silver_table": "customers_scd2",
+      "load_type": "scd2",
+      "scd_type": 2,
+      "merge_keys": ["customer_id"],
+      "sequence_col": "updated_at",
+      "scd2_track_columns": ["full_name", "email", "phone", "city", "state", "customer_segment"],
+      "schema_evolution": "rescue",
+      "reader_options": {"header": "true", "delimiter": ","},
+      "dq_rules": [
+        {"name": "customer_id_not_null", "expr": "customer_id IS NOT NULL", "action": "quarantine"},
+        {"name": "email_format", "expr": "email RLIKE '^[^@]+@[^@]+\\\\.[^@]+$'", "action": "warn"}
+      ],
+      "pii_columns": ["email", "phone"],
+      "enabled": true
+    },
+    {
+      "entity": "sales_orders",
+      "source_system": "dms",
+      "format": "csv",
+      "source_path": "dms/sales_orders",
+      "arrival": "hourly",
+      "bronze_table": "sales_orders",
+      "silver_table": "sales_orders",
+      "load_type": "merge",
+      "scd_type": 1,
+      "merge_keys": ["order_id", "order_line_no"],
+      "sequence_col": "updated_at",
+      "late_arrival_days": 3,
+      "schema_evolution": "rescue",
+      "reader_options": {"header": "true", "delimiter": ","},
+      "dq_rules": [
+        {"name": "order_id_not_null", "expr": "order_id IS NOT NULL", "action": "quarantine"},
+        {"name": "quantity_positive", "expr": "quantity > 0", "action": "quarantine"},
+        {"name": "net_price_non_negative", "expr": "net_price >= 0", "action": "quarantine"}
+      ],
+      "pii_columns": [],
+      "enabled": true
+    },
+    {
+      "entity": "warranty_claims",
+      "source_system": "warranty",
+      "format": "json",
+      "source_path": "warranty/warranty_claims",
+      "arrival": "daily",
+      "bronze_table": "warranty_claims",
+      "silver_table": "warranty_claims",
+      "load_type": "merge",
+      "scd_type": 1,
+      "merge_keys": ["claim_id"],
+      "sequence_col": "updated_at",
+      "schema_evolution": "rescue",
+      "reader_options": {"multiLine": "false"},
+      "dq_rules": [
+        {"name": "claim_id_not_null", "expr": "claim_id IS NOT NULL", "action": "quarantine"},
+        {"name": "claim_amount_non_negative", "expr": "total_claim_amount >= 0", "action": "quarantine"}
+      ],
+      "pii_columns": [],
+      "enabled": true
+    },
+    {
+      "entity": "telematics_events",
+      "source_system": "telematics",
+      "format": "json",
+      "source_path": "telematics/telematics_events",
+      "arrival": "micro_batches",
+      "bronze_table": "telematics_events",
+      "silver_table": "telematics_events",
+      "load_type": "append",
+      "scd_type": null,
+      "merge_keys": ["event_id"],
+      "sequence_col": "event_ts",
+      "watermark": {"column": "event_ts", "delay": "10 minutes"},
+      "schema_evolution": "rescue",
+      "reader_options": {"multiLine": "false"},
+      "dq_rules": [
+        {"name": "vin_not_null", "expr": "vin IS NOT NULL", "action": "quarantine"},
+        {"name": "speed_range", "expr": "speed_kmph BETWEEN 0 AND 300", "action": "warn"}
+      ],
+      "pii_columns": [],
+      "enabled": true
+    }
+  ]
+}
