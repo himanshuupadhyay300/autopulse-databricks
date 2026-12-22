@@ -9,6 +9,7 @@
     "ops": "ops"
   },
   "storage": {
+    "catalog_managed_location": "abfss://unity-catalog-storage@dbstoragetobbr5qhqg5hg.dfs.core.windows.net/7405614160444153",
     "external_location": "adls-location",
     "landing_root": "abfss://landing@carsynstorageaccount.dfs.core.windows.net/autopulse",
     "access_mode": "direct_abfss",
