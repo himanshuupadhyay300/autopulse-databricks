@@ -1,0 +1,17 @@
+# Declarative pipeline track (pipeline/06_declarative_pipeline)
+resources:
+  pipelines:
+    autopulse_sdp:
+      name: autopulse_sdp_${bundle.target}
+      catalog: ${var.catalog}
+      schema: ${var.sdp_schema}
+      root_path: ../../06_declarative_pipeline
+      libraries:
+        - glob:
+            include: ../../06_declarative_pipeline/transformations/**
+      serverless: true
+      continuous: false
+      channel: CURRENT
+      tags:
+        project: autopulse
+        env: ${bundle.target}

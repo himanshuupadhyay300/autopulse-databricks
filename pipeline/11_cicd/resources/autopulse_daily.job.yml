@@ -1,0 +1,101 @@
+# Daily notebook track (pipeline/07_orchestration). Mirrors job autopulse_daily_dev + reconcile task.
+x-load-task: &load_task
+  max_retries: 1
+  min_retry_interval_millis: 30000
+  retry_on_timeout: false
+  timeout_seconds: 1800
+
+resources:
+  jobs:
+    autopulse_daily:
+      name: autopulse_daily_${bundle.target}
+      max_concurrent_runs: 1
+      timeout_seconds: 7200
+      queue:
+        enabled: true
+      email_notifications:
+        on_failure:
+          - ${var.notification_email}
+      tags:
+        project: autopulse
+        env: ${bundle.target}
+      parameters:
+        - name: day_number
+          default: ${var.day_number}
+      tasks:
+        - task_key: generate_day
+          timeout_seconds: 1800
+          notebook_task:
+            notebook_path: ../../01_data_generator/01_generate_day.ipynb
+            base_parameters:
+              day_number: "{{job.parameters.day_number}}"
+              overwrite: "false"
+
+        # ---------- bronze (parallel) ----------
+        - task_key: bronze_dealers
+          <<: *load_task
+          depends_on: [{task_key: generate_day}]
+          notebook_task: {notebook_path: ../../02_bronze_ingestion/bronze_ingest.ipynb, base_parameters: {entity: dealers, run_id: "{{job.run_id}}", job_name: "{{job.name}}"}}
+        - task_key: bronze_customers
+          <<: *load_task
+          depends_on: [{task_key: generate_day}]
+          notebook_task: {notebook_path: ../../02_bronze_ingestion/bronze_ingest.ipynb, base_parameters: {entity: customers, run_id: "{{job.run_id}}", job_name: "{{job.name}}"}}
+        - task_key: bronze_vehicles
+          <<: *load_task
+          depends_on: [{task_key: generate_day}]
+          notebook_task: {notebook_path: ../../02_bronze_ingestion/bronze_ingest.ipynb, base_parameters: {entity: vehicles, run_id: "{{job.run_id}}", job_name: "{{job.name}}"}}
+        - task_key: bronze_sales_orders
+          <<: *load_task
+          depends_on: [{task_key: generate_day}]
+          notebook_task: {notebook_path: ../../02_bronze_ingestion/bronze_ingest.ipynb, base_parameters: {entity: sales_orders, run_id: "{{job.run_id}}", job_name: "{{job.name}}"}}
+        - task_key: bronze_warranty_claims
+          <<: *load_task
+          depends_on: [{task_key: generate_day}]
+          notebook_task: {notebook_path: ../../02_bronze_ingestion/bronze_ingest.ipynb, base_parameters: {entity: warranty_claims, run_id: "{{job.run_id}}", job_name: "{{job.name}}"}}
+        - task_key: bronze_telematics_events
+          <<: *load_task
+          depends_on: [{task_key: generate_day}]
+          notebook_task: {notebook_path: ../../02_bronze_ingestion/bronze_ingest.ipynb, base_parameters: {entity: telematics_events, run_id: "{{job.run_id}}", job_name: "{{job.name}}"}}
+
+        # ---------- silver (each waits only for its own bronze) ----------
+        - task_key: silver_dealers
+          <<: *load_task
+          depends_on: [{task_key: bronze_dealers}]
+          notebook_task: {notebook_path: ../../03_silver_transform/silver_scd2.ipynb, base_parameters: {entity: dealers, run_id: "{{job.run_id}}", job_name: "{{job.name}}"}}
+        - task_key: silver_customers
+          <<: *load_task
+          depends_on: [{task_key: bronze_customers}]
+          notebook_task: {notebook_path: ../../03_silver_transform/silver_scd2.ipynb, base_parameters: {entity: customers, run_id: "{{job.run_id}}", job_name: "{{job.name}}"}}
+        - task_key: silver_vehicles
+          <<: *load_task
+          depends_on: [{task_key: bronze_vehicles}]
+          notebook_task: {notebook_path: ../../03_silver_transform/silver_merge.ipynb, base_parameters: {entity: vehicles, run_id: "{{job.run_id}}", job_name: "{{job.name}}"}}
+        - task_key: silver_sales_orders
+          <<: *load_task
+          depends_on: [{task_key: bronze_sales_orders}]
+          notebook_task: {notebook_path: ../../03_silver_transform/silver_merge.ipynb, base_parameters: {entity: sales_orders, run_id: "{{job.run_id}}", job_name: "{{job.name}}"}}
+        - task_key: silver_warranty_claims
+          <<: *load_task
+          depends_on: [{task_key: bronze_warranty_claims}]
+          notebook_task: {notebook_path: ../../03_silver_transform/silver_merge.ipynb, base_parameters: {entity: warranty_claims, run_id: "{{job.run_id}}", job_name: "{{job.name}}"}}
+        - task_key: silver_telematics_events
+          <<: *load_task
+          depends_on: [{task_key: bronze_telematics_events}]
+          notebook_task: {notebook_path: ../../04_streaming_telematics/silver_telematics_stream.ipynb, base_parameters: {run_id: "{{job.run_id}}", job_name: "{{job.name}}"}}
+
+        # ---------- gold + checks ----------
+        - task_key: build_gold
+          <<: *load_task
+          timeout_seconds: 3600
+          depends_on:
+            - {task_key: silver_dealers}
+            - {task_key: silver_customers}
+            - {task_key: silver_vehicles}
+            - {task_key: silver_sales_orders}
+            - {task_key: silver_warranty_claims}
+            - {task_key: silver_telematics_events}
+          notebook_task: {notebook_path: ../../05_gold_modeling/build_gold.ipynb, base_parameters: {run_id: "{{job.run_id}}", job_name: "{{job.name}}"}}
+        - task_key: reconcile
+          timeout_seconds: 1800
+          depends_on: [{task_key: build_gold}]
+          notebook_task: {notebook_path: ../../09_observability/reconcile_and_health.ipynb, base_parameters: {catalog: "${var.catalog}", run_id: "{{job.run_id}}"}}

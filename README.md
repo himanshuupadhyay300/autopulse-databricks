@@ -15,6 +15,24 @@ This README is the **master checklist**. Every folder has its own `README.md` (c
 
 **Legend:** `[ ]` not started, `[~]` in progress (edit manually), `[x]` done.
 
+### Build status (code built and run in dev; the checkboxes below stay yours to tick after you study each module)
+
+| Module | Main assets | Verified result |
+| --- | --- | --- |
+| 00_setup | catalog/schemas, ops tables, config loader | catalog `autopulse_dev` + 5 schemas |
+| 01_data_generator | `01_generate_day` | days 1-5 landed; landing check ignores injected files |
+| 02-03 bronze/silver | `bronze_ingest`, `silver_merge`, `silver_scd2` | MERGE + SCD2, DQ + quarantine |
+| 04_streaming_telematics | `silver_telematics_stream` | 120k events/day, availableNow |
+| 05_gold_modeling | `build_gold` | 5 dims + 4 facts |
+| 06_declarative_pipeline | SDP `autopulse_sdp_dev` | bronze/silver/gold in `autopulse_dev.sdp` |
+| 07_orchestration | job `autopulse_daily_dev` (15 tasks incl. `reconcile`) | days 4 and 5 SUCCESS |
+| 08_governance | `apply_governance` | PII tags, masks on gold.dim_customer |
+| 09_observability | `reconcile_and_health` + 4 views | 30/30 PASS (5 days x 6 entities) |
+| 10_performance_rca | `perf_rca_lab` | small files + UDF before/after in ops.lab_metrics |
+| 11_cicd | `databricks.yml`, `11_cicd/resources/*.yml` | `bundle validate --strict -t dev` OK (not deployed) |
+| 12_failure_scenarios | `inject_failures`, `verify_failures` | day 5: duplicate, drift, corrupt all handled; 3 bugs found and fixed |
+| labs/ | not built yet | next phase |
+
 ---
 
 ## 1. Decisions and environment

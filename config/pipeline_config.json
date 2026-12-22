@@ -137,6 +137,7 @@
       "reader_options": {"multiLine": "false"},
       "dq_rules": [
         {"name": "vin_not_null", "expr": "vin IS NOT NULL", "action": "quarantine"},
+        {"name": "event_id_not_null", "expr": "event_id IS NOT NULL", "action": "quarantine"},
         {"name": "speed_range", "expr": "speed_kmph BETWEEN 0 AND 300", "action": "warn"}
       ],
       "pii_columns": [],
